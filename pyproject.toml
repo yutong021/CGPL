@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cgpl"
+version = "0.1.0"
+description = "Code-Guided Policy Learning for robotic manipulation"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "CGPL contributors"}]
+requires-python = ">=3.10"
+keywords = ["robotics", "imitation-learning", "policy-distillation", "manipulation"]
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "PyYAML>=6",
+    "torch>=2.1",
+    "zstandard>=0.23",
+]
+
+[project.optional-dependencies]
+dexjoco = [
+    "numpy==1.26.4",
+    "gymnasium==1.0.0",
+    "imageio>=2.14",
+    "mujoco==3.4.0",
+    "dm-robotics-transformations==0.9.0",
+    "opencv-python>=4.8,<4.12",
+]
+embodiedswe = [
+    "filelock>=3.12",
+    "huggingface-hub>=0.23",
+    "opencv-python>=4.8,<4.12",
+]
+dev = ["build>=1", "ruff>=0.9"]
+
+[project.urls]
+Repository = "https://github.com/yutong021/CGPL"
+Issues = "https://github.com/yutong021/CGPL/issues"
+
+[project.scripts]
+cgpl = "cgpl.tools.cli:main"
+cgpl-run = "cgpl.loop:main"
+
+[tool.setuptools.packages.find]
+include = ["cgpl", "cgpl.*"]
+
+[tool.setuptools.package-data]
+cgpl = ["configs/*.yaml", "prompts/*.md", "prompts/teacher_stub.py"]
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["thirdparty"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]

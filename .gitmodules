@@ -1,0 +1,6 @@
+[submodule "thirdparty/EmbodiedSWE"]
+	path = thirdparty/EmbodiedSWE
+	url = https://github.com/EmbodiedSWE/EmbodiedSWE.git
+[submodule "thirdparty/dexjoco"]
+	path = thirdparty/dexjoco
+	url = https://github.com/brave-eai/dexjoco.git

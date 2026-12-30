@@ -1,0 +1,105 @@
+# EmbodiedSWE (robobench on Isaac Sim 5.1 / Isaac Lab 2.3): the Franka presets in operational-space
+# control, `<suite>.<scene>.franka.osc`. Fixed per task before any teacher is written.
+#
+# envs: environments simulated together in one worker process (one GPU)
+# device: the simulation device of that worker; null: the run's device (runtime.device, --device)
+# episode_seconds: the episode horizon, max_steps = ceil(episode_seconds / control dt); set per task
+# room: the preset's room around the scene (visual only, as in the benchmark); false: none
+# cams: the student's cameras, [name, crop] as in cgpl/configs/dexjoco.yaml. A name is a camera of the
+#   robot (`wrist` on the Franka), of the scene, or one of `views`.
+# views: further fixed cameras, name -> {eye, target, focal}: metres from the env origin, with the
+#   scene's surface height added to z (EmbodiedSWE's camera convention); focal length in mm on a
+#   20.955 mm aperture.
+# far: camera far clip (m)
+# warmup: extra renders after an environment is reset (RTX's temporal filters leave ghosts after a jump)
+# render_cfg: overrides of Isaac Lab's RenderCfg
+# cylinder_backend: analytic or convex (PhysX cylinder collision approximation); applies to
+#   teacher rollouts, collection, select and test alike. It changes collision geometry.
+# noise: execution-noise std for the teacher's recoverability check (the "noise" column of `./cgpl eval`,
+#   `--noise` replays; distillation adds none): hand position (m), hand rotation (rad), finger target (m)
+# objects: bodies regressed by the student's auxiliary head; listing them needs the simulator, so
+#   they are named here
+# opd: distillation settings that replace cgpl/configs/default.yaml's `opd` for this bench or task, key
+#   by key, e.g. `opd: {max_rounds: 60, min_rounds: 30}` for a task that takes longer to take off
+#   (the learning-rate cosine then spans max_rounds too); unset keys keep the defaults
+
+defaults:
+  envs: 150                 # one evaluation (3 seeds x 50) in one batch
+  device: null
+  episode_seconds: null
+  room: true
+  render: 128
+  cams: [[wrist, null], [front, null]]
+  views: {}
+  far: 10.0
+  warmup: 2
+  render_cfg: {}
+  cylinder_backend: analytic
+  noise: {pos: 0.001, rot: 0.005, gripper: 0.001}
+  objects: null
+  buffer: 400000            # stored steps (FIFO); RAM ~ buffer x cams x 49 KB
+  store_every: 2            # keep every n-th step of an episode
+  # Distillation settings that replace cgpl/configs/default.yaml's `opd` here: a select costs a whole
+  # horizon on Isaac, so collection runs in persistent slots (150 x 500 steps, about the steps of
+  # 64 whole episodes) and select every 4th round, beside it.
+  opd: {slots: 150, select_every: 4}
+
+# Horizons: EmbodiedSWE's rl/configs/tasks/*.yaml where it has one (slice: its joint-mode run), else
+# an estimate from the task's stages (marked). The benchmark's presets are used as they are: the
+# Franka bindings of pc_gpu, tool_packing and slice spawn deterministically (no reset jitter), so
+# their episodes all start from the same state. The standard Franka wrist camera is unchanged.
+# Fixed front views frame the manipulation area; bulb/nut_thread use a narrower field of view
+# for the small parts at 128 pixels. Slice looks from across the board, along the blade, so the
+# knife's place among the scored planes shows (the scene's own 3/4 view puts them ~3 px apart).
+tasks:
+  puzzle.coffee.franka.osc:
+    episode_seconds: 120      # estimate: pod, bay, cup, button, ~5 s brew, cup out, serve
+    views:
+      front: {eye: [0.9, -1.0, 1.0], target: [0.2, -0.03, 0.19], focal: 26.0}
+    objects: [cup, pod, cover]
+    opd: {max_rounds: 60}
+  assembly.pc_gpu.franka.osc:
+    episode_seconds: 60       # estimate: the scripted solve takes ~10-15 s
+    views:
+      front: {eye: [-0.2, -0.85, 0.85], target: [0.38, -0.12, 0.08], focal: 30.0}
+    objects: [card]
+  packing.clear_organic_objects.franka.osc:
+    episode_seconds: 150      # estimate: 4-10 items, each picked into the bin
+    views:
+      front: {eye: [0.2, 1.4, 0.9], target: [0.15, 0.1, 0.1], focal: 20.0}
+    objects: [lemon_01, lemon_02, lime01, orange_02, pumpkinsmall, whitepackerbottle_a01, crabbypenholder,
+              milkjug_a01, serving_bowl, utilityjug_a03]
+    opd: {patience: 8, max_rounds: 60}
+  packing.pen_holder.franka.osc:
+    episode_seconds: 90
+    views:
+      front: {eye: [0.65, -0.65, 0.8], target: [-0.03, 0.18, 0.04], focal: 30.0}
+    objects: [holder, pencil_0, pencil_1, pencil_2, pencil_3]
+    opd: {patience: 8, max_rounds: 60}
+  packing.tool_packing.franka.osc:
+    episode_seconds: 120
+    cams: [[wrist, null], [front, null], [drawer, null]]
+    views:
+      # Close tool view plus a drawer view from +y, clear of the robot's base.
+      # The oblique drawer view exposes pull distance and enlarges the handles at 128 px.
+      front: {eye: [-0.62, -0.72, 0.62], target: [-0.29, -0.35, 0.03], focal: 32.0}
+      drawer: {eye: [-0.75, 0.65, 0.42], target: [-0.025, 0.16, 0.22], focal: 32.0}
+    objects: [stapler, scissors, knife]
+    opd: {min_rounds: 40, max_rounds: 80}
+  assembly.bulb.franka.osc:
+    episode_seconds: 60
+    cylinder_backend: convex
+    views:
+      front: {eye: [0.8, -0.6, 0.6], target: [0.34, 0.13, 0.04], focal: 40.0}
+    objects: [bulb_0]
+  assembly.nut_thread.franka.osc:
+    episode_seconds: 90
+    views:
+      front: {eye: [0.8, -0.55, 0.5], target: [0.44, 0.0, 0.03], focal: 52.0}
+    objects: [nut_0]
+  cutting.slice.franka.osc:
+    episode_seconds: 90
+    views:
+      front: {eye: [0.03, 0.55, 0.40], target: [0.04, -0.07, 0.08], focal: 26.0}
+    objects: [knife, piece_0, piece_1, piece_2, piece_3, piece_4, piece_5, piece_6, piece_7]
+    opd: {max_rounds: 60}

@@ -1,0 +1,69 @@
+# Method settings, the same for every task.
+
+protocol:
+  episodes: 50              # per seed; every evaluation is 3 seeds x this (cgpl/core/protocol.py)
+
+opd:                        # DAgger-style on-policy distillation
+  max_rounds: 40            # rounds after the teacher-only round 0
+  beta_rounds: 10           # beta falls linearly from 1 (round 0) to beta_min at this round, then stays
+  beta_min: 0.1
+  patience: 5               # stop once this many rounds have passed since the best select,
+                            # counted from round `beta_rounds` on
+  min_rounds: 20            # earliest round for a patience-based stop
+  episodes: 64              # episodes collected per round, each run to its end
+  slots: null               # instead: this many episodes side by side that carry on across rounds
+  round_steps: 500          # with slots: control steps per slot per round
+  select_every: 1           # rounds between select evaluations
+  select_background: false  # run select on processes of its own while the next round goes on
+                            # (always with slots)
+  overlap: false            # from round 1, collect while the network trains on the data up to the
+                            # previous round (the student collecting is the same one either way)
+  warm_grad_steps: 4000     # round 0
+  grad_steps: 2000          # every later round
+  batch: 512
+  lr: 5.0e-4                # cosine from lr to lr_min over max_rounds
+  lr_min: 5.0e-5
+  grad_clip: 1.0
+  aux_priv: 0.5             # weight of the privileged-pose head (training only)
+  aux_huber: 1.0            # its loss is the squared error up to this many normalisation stds, linear
+                            # beyond, so an object far from round 0's range cannot dominate the gradient
+  aug_shift: 4
+  aug_color: 0.1
+  std_floor: 0.02           # floor of the input / target normalisation std
+  seed: 0
+
+refine:
+  rounds: 1                 # teacher v0 -> student -> report -> teacher v1 -> student, ... up to v<rounds>;
+                            # ends early once a student succeeds in every select or every test episode
+
+report:
+  takeover_at: 0.5          # teacher takes over failed student episodes at this fraction of the step limit
+  takeover_max: 50          # at most this many failed episodes are replayed
+
+teacher:
+  act_time_limit: 0.01      # seconds per act() call; reported when exceeded
+
+agent:
+  name: codex
+  model: gpt-6.1-sol        # null: the CLI's default
+  effort: high              # reasoning effort (Codex `model_reasoning_effort`, e.g. low, medium, high,
+                            # xhigh); null: the CLI's default
+  sandbox: danger-full-access
+  # USD per million tokens, for the cost in summary.json and `python -m cgpl.agent.cost`.
+  # Keyed by model name; `default` is the CLI's default model (model: null). Check the provider's
+  # current price list. Format:  <model>: {input: <usd>, cached_input: <usd>, output: <usd>}
+  prices:
+    gpt-6.1-sol: {input: 2.0, cached_input: 0.10, output: 10.0}
+    gpt-6.2-sol: {input: 2.0, cached_input: 0.10, output: 10.0}
+    gpt-6-astra: {input: 10.0, cached_input: 1.0, output: 50.0}
+    gpt-6.2-astra: {input: 8.0, cached_input: 0.40, output: 40.0}
+
+runtime:                    # this machine's resources (cgpl.loop --procs / --device override them)
+  procs: 24                 # episode processes of a bench without batched environments (DexJoCo;
+                            # distillation with opd.select_background: as many again for select);
+                            # EmbodiedSWE batches `envs` of cgpl/configs/embodiedswe.yaml in one worker
+                            # (distillation with opd.slots: one for collection and one for select,
+                            # side by side on the same GPU)
+  nice: 10
+  device: cuda
+  egl_device: null          # MUJOCO_EGL_DEVICE_ID for rendering; CUDA_VISIBLE_DEVICES does not move it

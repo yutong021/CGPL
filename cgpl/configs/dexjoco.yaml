@@ -1,0 +1,54 @@
+# DexJoCo, `rand_obj` setting (object randomisation only). Fixed per task before any teacher is written.
+#
+# cams: the student's cameras, [name, crop]; crop is [row, col, side] of the square render, or null
+#   for the whole frame. Every image is resized to 128 x 128. Default: the benchmark's base camera
+#   and wrist camera(s), uncropped.
+# noise: execution-noise std for the teacher's recoverability check (the "noise" column of `./cgpl eval`,
+#   `--noise` replays; distillation adds none): flange position (m), flange rotation (rad), hand joint
+#   targets (rad).
+# objects: bodies regressed by the student's auxiliary head; null: every movable non-robot body.
+# instruction: replaces the benchmark's prompt for this task; null: the prompt verbatim.
+# opd: distillation settings that replace cgpl/configs/default.yaml's `opd` for this task, key by key,
+#   e.g. `opd: {max_rounds: 60, min_rounds: 30}` for a task that takes longer to take off (the
+#   learning-rate cosine then spans max_rounds too); unset keys keep the defaults.
+
+defaults:
+  render: 213
+  cams: null
+  noise: {pos: 0.005, rot: 0.025, hand: 0.025}
+  objects: null
+  instruction: null
+  buffer: 400000            # stored steps (FIFO); RAM ~ buffer x cams x 49 KB
+  store_every: 2            # keep every n-th step of an episode
+  # Training dominates a round here; select (on runtime.procs processes of its own) and collection
+  # run beside it, so a round takes about as long as its gradient steps.
+  opd: {select_background: true, overlap: true}
+
+tasks:
+  hammer_nail:
+    cams: [[front, [0, 4, 128]], [handcam_rgb, null]]
+  pinch_tongs:
+    cams: [[front, [0, 4, 128]], [handcam_rgb, null]]
+  bimanual_assembly:
+    render: 256
+    cams: [[back, [40, 32, 192]], [handcam_rgb_right, null], [handcam_rgb_left, null]]
+    noise: {hand: 0.005}
+    # The benchmark's prompt and success check allow inserting with the tray resting on the table; its
+    # demonstrations hold the tray in the air, so the instruction says so.
+    instruction: "Grasp the tray with the left hand and the peg with the right hand, lift the tray off the table, then insert the peg into the hole while holding the tray in the air."
+  bimanual_hanoi:
+    cams: [[back, [33, 27, 160]], [handcam_rgb_right, null], [handcam_rgb_left, null]]
+  bimanual_microwave_cook:
+    cams: [[back, [20, 24, 168]], [handcam_rgb_right, null], [handcam_rgb_left, null]]
+  bimanual_photograph:
+    cams: [[back, [10, 27, 160]], [handcam_rgb_right, null], [handcam_rgb_left, null]]
+  bimanual_unlock_ipad:
+    cams: [[back, [33, 27, 160]], [handcam_rgb_right, null], [handcam_rgb_left, null]]
+  click_mouse:
+    cams: [[front, [0, 40, 140]], [handcam_rgb, null]]
+  fold_glasses:
+    cams: [[front, [0, 40, 148]], [handcam_rgb, null]]
+  pick_bucket:
+    cams: [[front, [0, 20, 136]], [handcam_rgb, null]]
+  water_plant:
+    cams: [[front, [0, 40, 136]], [handcam_rgb, null]]
