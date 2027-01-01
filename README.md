@@ -16,6 +16,8 @@
   <a href="https://arxiv.org/abs/2612.46251">Paper (arXiv)</a>
   &nbsp;·&nbsp;
   <a href="https://yutong021.github.io/CGPL/">Project Page</a>
+  &nbsp;·&nbsp;
+  <a href="https://huggingface.co/datasets/yutong021/CGPL-DexJoCo" title="DexJoCo interaction logs and checkpoints">Hugging Face</a>
 </p>
 
 <p align="center">
